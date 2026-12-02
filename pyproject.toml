@@ -4,10 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "grc-utils"
-version = "0.2.1"
+version = "0.3.0"
 description = "NLP utilities for Ancient Greek"
 readme = "README.md"
 requires-python = ">=3.8"
+license = { text = "MIT" }
 
 authors = [
     { name = "Albin Ruben Johannes Thörn Cleland", email = "albin.thorn_cleland@klass.lu.se" }
@@ -28,3 +29,8 @@ Homepage = "https://github.com/Urdatorn/grc-utils"
 
 [tool.setuptools.packages.find]
 where = ["."]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "grc_utils"]
+addopts = "--doctest-modules"
+markers = ["norma: syllabifies Norma's syllabify task (downloads it from the Hugging Face Hub)"]
