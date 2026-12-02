@@ -1,3 +1,6 @@
+import re
+import unicodedata
+
 '''
 Python's built in .lower() and .upper() work terribly bad for polytonic Greek.
 Accents, breathings and iota subscripta vanish into the aether.
@@ -251,22 +254,66 @@ VOWELS_LOWER_TO_UPPER = {VOWELS_UPPER_TO_LOWER[key]: key for key in VOWELS_UPPER
 def lower_grc(string):
     '''
     The lists used have neither oxia nor composed chars, so normalizing is not of the essence.
+    Letters missing from the lists are lower-cased by their base letter, keeping their
+    combining marks, and a capital sigma at the end of a word becomes final ς.
+    >>> lower_grc('ἈΘΗΝΑ͂')
+    'ἀθηνᾶ'
+    >>> lower_grc('ΛΌΓΟΣ, ΣΟΦΌΣ')
+    'λόγος, σοφός'
     '''
-    string_lower_consonants = "".join([CONSONANTS_UPPER_TO_LOWER.get(char, char) for char in string])
-    string_lower_consonants_and_vowels = "".join([VOWELS_UPPER_TO_LOWER.get(char, char) for char in string_lower_consonants])
-
-    return string_lower_consonants_and_vowels
+    out = []
+    for i, char in enumerate(string):
+        if char in CONSONANTS_UPPER_TO_LOWER:
+            low = CONSONANTS_UPPER_TO_LOWER[char]
+        elif char in VOWELS_UPPER_TO_LOWER:
+            low = VOWELS_UPPER_TO_LOWER[char]
+        else:
+            low = _swap_case_by_base(char, upper=False)
+        if char == '\u03a3' and i > 0 and string[i - 1].isalpha() and (i + 1 == len(string) or not (string[i + 1].isalpha() or string[i + 1] in "'’ʼ᾿")):
+            low = '\u03c2'  # final sigma
+        out.append(low)
+    return _compose(''.join(out))
 
 
 def upper_grc(string):
     '''
-    Strictly the inverse of lower_grc.
-    The lists used have neither oxia nor composed chars, so normalizing is not of the essence.
+    Strictly the inverse of lower_grc. Vowels without a precomposed capital (e.g. ᾶ, since
+    Unicode has no capital alpha with perispomeni) become the capital letter followed by
+    the combining marks.
+    >>> upper_grc('ἀθηνᾶ')
+    'ἈΘΗΝΑ͂'
+    >>> upper_grc('ὑπὲρ λόγος')
+    'ὙΠῈΡ ΛΌΓΟΣ'
+    >>> lower_grc(upper_grc('ἀθηνᾶ'))
+    'ἀθηνᾶ'
     '''
-    string_upper_consonants = "".join([CONSONANTS_LOWER_TO_UPPER.get(char, char) for char in string])
-    string_upper_consonants_and_vowels = "".join([VOWELS_LOWER_TO_UPPER.get(char, char) for char in string_upper_consonants])
+    out = []
+    for char in string:
+        if char in CONSONANTS_LOWER_TO_UPPER:
+            out.append(CONSONANTS_LOWER_TO_UPPER[char])
+        elif char in VOWELS_LOWER_TO_UPPER:
+            out.append(VOWELS_LOWER_TO_UPPER[char])
+        else:
+            out.append(_swap_case_by_base(char, upper=True))
+    return ''.join(out)
 
-    return string_upper_consonants_and_vowels
+
+def _swap_case_by_base(char, upper):
+    '''Changes the case of a Greek letter by its base letter, keeping its combining marks.'''
+    decomposed = unicodedata.normalize('NFD', char)
+    base = decomposed[0]
+    if upper and '\u03b1' <= base <= '\u03c9':
+        new_base = '\u03a3' if base == '\u03c2' else chr(ord(base) - 0x20)
+    elif not upper and '\u0391' <= base <= '\u03a9' and base != '\u03a2':
+        new_base = chr(ord(base) + 0x20)
+    else:
+        return char
+    return _compose(new_base + decomposed[1:]) if len(decomposed) > 1 else new_base
+
+
+def _compose(string):
+    '''NFC-composes letters with their combining marks only (NFC would also turn U+037E into ';').'''
+    return re.sub(r'[^\W\d_][\u0300-\u036f]+', lambda m: unicodedata.normalize('NFC', m.group()), string)
 
 if __name__ == "__main__":
     if len(UPPER_SMOOTH) != len(LOWER_SMOOTH):

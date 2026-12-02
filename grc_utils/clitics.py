@@ -1,4 +1,5 @@
-'''Extracted from Anna Conser's Greek_Prosody.class_word.py'''
+'''Extracted from Anna Conser's Greek_Prosody.class_word.py
+(now https://github.com/aconser/greek_scansion, MIT License, (c) Anna Conser)'''
 
 import re
 import unicodedata
@@ -11,7 +12,9 @@ ACUTE = u'\u0301'
 GRAVE = u'\u0300'
 CIRCUMFLEX = u'\u0342'
 
-ACCENTS = [ACUTE, GRAVE, CIRCUMFLEX]
+# Named COMBINING_ACCENTS, not ACCENTS, so that it does not collide in `from grc_utils import *`
+# with vowels.ACCENTS (the set of precomposed accented vowels).
+COMBINING_ACCENTS = [ACUTE, GRAVE, CIRCUMFLEX]
 
 ACCENT_DICT = {ACUTE: 'A',
                GRAVE: 'G',
@@ -23,13 +26,13 @@ def remove_accents (text):
     split_chs = unicodedata.normalize("NFD", text)
     accentless = ''
     for ch in split_chs:
-        if ch not in ACCENTS:
+        if ch not in COMBINING_ACCENTS:
             accentless += ch
     return accentless
 
 def get_accent (syllable):
     chs = unicodedata.normalize("NFD", syllable)
-    for a in ACCENTS:
+    for a in COMBINING_ACCENTS:
             if a in chs:
                 return a
 
@@ -103,7 +106,7 @@ OCT_PROCLITICS = [re.sub('ς|σ', 'ϲ', w) for w in NORMAL_PROCLITICS if re.sear
 ENCLITICS = NORMAL_ENCLITICS + OCT_ENCLITICS
 PROCLITICS = NORMAL_PROCLITICS + OCT_PROCLITICS
                  
-APOSTROPHE = u'\u02bc',  #MODIFIER LETTER APOSTROPHE
+APOSTROPHE = u'\u02bc'  #MODIFIER LETTER APOSTROPHE
 
 def _clean (text):
     """Removes whitespace and punctuation from edges of a string.  Punctuation

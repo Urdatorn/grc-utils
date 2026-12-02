@@ -35,6 +35,10 @@ longa_brevi = r'[ᾰᾸᾱᾹῐῘῑῙῠῨῡῩ]'
 def no_macrons(string):
     """
     Replace characters in the input string based on the macrons_map dictionary.
+    The output is composed (NFC) letter by letter.
+    >>> no_macrons('ᾱ̓́ᾰ') == 'ἄα'
+    True
+
     UPDATE 14/03: Handles both single characters and multi-character sequences.
     Christ, how could I have missed this?? Don't want to think about the bugs that might exist bc of this...
     """
@@ -47,7 +51,20 @@ def no_macrons(string):
         result = result.replace(key, macrons_map[key])
     
     # Then handle single characters
-    return ''.join(macrons_map.get(char, char) for char in result)
+    result = ''.join(macrons_map.get(char, char) for char in result)
+    return compose(result)
+
+def compose(string):
+    '''
+    NFC-composes each letter with its combining marks, leaving everything else as it is
+    (unlike unicodedata.normalize('NFC', ...), which also turns the Greek question mark
+    U+037E into ASCII ';').
+    >>> compose('α\u0313\u0301') == 'ἄ'
+    True
+    >>> compose('τί;') == 'τί;'
+    True
+    '''
+    return re.sub(r'[^\W\d_][\u0300-\u036f]+', lambda m: unicodedata.normalize('NFC', m.group()), string)
 
 def base(char):
     '''

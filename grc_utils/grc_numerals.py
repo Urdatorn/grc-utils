@@ -33,8 +33,22 @@ greek_numeral = re.compile(rf"""(?:
     [{greek_power_two}][{greek_power_one}]?[{greek_power_zero}]?
 )[{apostrophes}]""", re.VERBOSE) # the flag allows for multiline regex (i.e. does not match newlines and spaces)
 
+# Thousands: the lower-left keraia ͵ (U+0375) before a units letter, e.g. ͵α = 1000,
+# optionally followed by the rest of the number, e.g. ͵αφκγ' = 1523
+thousands = re.compile(rf"͵[{greek_power_zero}](?:{greek_numeral.pattern}|[{greek_power_one}{greek_power_two}{greek_power_zero}]*[{apostrophes}]?)", re.VERBOSE)
+
 def is_greek_numeral(word):
-    return bool(greek_numeral.fullmatch(word))
+    '''
+    >>> is_greek_numeral("ιβ'")
+    True
+    >>> is_greek_numeral("͵α")
+    True
+    >>> is_greek_numeral("͵αφκγ'")
+    True
+    >>> is_greek_numeral("καί")
+    False
+    '''
+    return bool(greek_numeral.fullmatch(word) or thousands.fullmatch(word))
 
 if __name__ == "__main__":
     print(greek_numeral.pattern)

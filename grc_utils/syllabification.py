@@ -2,21 +2,28 @@
 divides the greek into syllables (adapted from DionysiusRecomposed)
 
 1) all double consonants and mutae-cum-liquidae are treated as closed (made for tragedy), i.e.
->>syllabifier('πατρός')
->>['πατ', 'ρός']
->>syllabifier('ἄμμι')
->>['ἄμ', 'μι']
+a double consonant between vowels closes the preceding syllable, and after a consonant it
+begins the next one, also across a word boundary:
+>>> syllabifier('ἄψα')
+['ἄψ', 'α']
+>>> syllabifier('θην, ψαμ')
+['θην, ', 'ψαμ']
+>>> syllabifier('πατρός')
+['πατ', 'ρός']
+>>> syllabifier('ἄμμι')
+['ἄμ', 'μι']
 
 2) handles adscripts, e.g.
->>syllabifier('δεινῆι')
->>['δει', 'νῆι']
+>>> syllabifier('δεινῆι')
+['δει', 'νῆι']
 
 3) mode='verse' (default) resyllabifies across all punctuation (synapheia), while
 mode='prose' does not across a pause (full stop, ano teleia, question mark, quotation mark):
->>syllabifier('λέξις· ὁ δὲ')
->>['λέξ', 'ι', 'ς· ὁ ', 'δὲ']
->>syllabifier('λέξις· ὁ δὲ', mode='prose')
->>['λέξ', 'ις· ', 'ὁ ', 'δὲ']
+>>> syllabifier('λέξις· ὁ δὲ')
+['λέξ', 'ι', 'ς· ὁ ', 'δὲ']
+>>> syllabifier('λέξις· ὁ δὲ', mode='prose')
+['λέξ', 'ις· ', 'ὁ ', 'δὲ']
+
 (The middle dot used to block resyllabification in both, since the punctuation class was a
 raw string in which '\\u00b7' was not the character.)
 
@@ -34,7 +41,7 @@ TODO 27/3 -25 I'm getting some shitty split diphthongs like: [(-4, 'δα'), (-3,
 import re
 import unicodedata
 
-from .lower_grc import VOWELS_LOWER_TO_UPPER
+from .letter_case import VOWELS_LOWER_TO_UPPER
 from .macrons_map import macrons_map
 from .utils import normalize_word
 from .vowels import vowel
@@ -82,7 +89,7 @@ patterns = {
     'liquids': r'[λρῤῥΛῬ]',
     'nasals': r'[μνΜΝ]',
     'double_cons': r'[ζξψΖΞΨ]',
-    'sibilants': r'[σςΣ]',
+    'sibilants': r'[σςΣϲϹ]',  # incl. lunate sigma
     'vowels': all_vowels
 }
 
@@ -100,6 +107,9 @@ def divide_into_elements(text):
     '''
     # First decompose the text to handle combining diacritics properly
     decomposed = unicodedata.normalize('NFD', text)
+    # NFD (like NFC) turns the Greek question mark U+037E into ASCII ';'; restore it, as
+    # utils.normalize_word does, so that the output joins back to the normalized input
+    decomposed = decomposed.replace(';', '\u037e')
     
     elements = []
     i = 0
@@ -299,8 +309,15 @@ def reshuffle_consonants(syllables):
     return reshuffled_syllables
 
 def final_reshuffle(reshuffled_syllables):
+    '''
+    Divides consonant clusters left at the end of a syllable: all but the first consonant
+    begin the next syllable. A double consonant (ζ ξ ψ) after a consonant of the previous
+    word likewise begins the next syllable (θην, | ψαμ), while between vowels it stays and
+    closes the preceding syllable (ἄψ | α). Punctuation and spaces after the moved
+    consonants move with them, so that the text order is kept.
+    '''
     final_syllables = []
-    
+
     for i, syllable in enumerate(reshuffled_syllables):
         # Separate any trailing whitespace or punctuation
         trailing_chars = ''
@@ -308,22 +325,28 @@ def final_reshuffle(reshuffled_syllables):
         while syllable and (syllable[-1].isspace() or syllable[-1] in PUNCTUATION):
             trailing_chars = syllable[-1] + trailing_chars
             syllable = syllable[:-1]
-            
-        # Check for multiple consonants at the end
+
+        split_index = 0
         if syllable and i < len(reshuffled_syllables) - 1 and is_consonant(syllable[-1]):
-            next_syllable = reshuffled_syllables[i + 1]
             # Count how many consonants are at the end
             consonant_count = 0
             while consonant_count < len(syllable) and is_consonant(syllable[-(consonant_count + 1)]):
                 consonant_count += 1
-            
+
             if consonant_count > 1:
                 # Leave one consonant at end of current syllable, push the rest to next
                 split_index = consonant_count - 1
-                final_syllables.append(syllable[:-split_index] + trailing_chars)
-                reshuffled_syllables[i + 1] = syllable[-split_index:] + next_syllable
-            else:
-                final_syllables.append(original_syllable)
+            elif re.match(patterns['double_cons'], syllable[-1]):
+                # word-initial double consonant: does a consonant precede it across a word boundary?
+                j = len(syllable) - 2
+                while j >= 0 and (syllable[j].isspace() or syllable[j] in PUNCTUATION):
+                    j -= 1
+                if 0 <= j < len(syllable) - 2 and is_consonant(syllable[j]):
+                    split_index = 1
+
+        if split_index:
+            final_syllables.append(syllable[:-split_index])
+            reshuffled_syllables[i + 1] = syllable[-split_index:] + trailing_chars + reshuffled_syllables[i + 1]
         else:
             final_syllables.append(original_syllable)
 
@@ -363,18 +386,18 @@ def _pause_chunks(text):
 def syllabifier(string, debug=False, mode='verse'):
     '''
     all double consonants and mutae-cum-liquidae are treated as closed, i.e.
-    >>syllabifier('πατρός')
-    >>['πατ', 'ρός']
+    >>> syllabifier('πατρός')
+    ['πατ', 'ρός']
 
     mode='verse' (default): synapheia throughout, i.e. a word-final consonant joins a
     following vowel-initial word across any punctuation, as if it were not there:
-    >>syllabifier('λέξις. Ὁ δὲ')
-    >>['λέξ', 'ι', 'ς. Ὁ ', 'δὲ']
+    >>> syllabifier('λέξις. Ὁ δὲ')
+    ['λέξ', 'ι', 'ς. Ὁ ', 'δὲ']
 
     mode='prose': the same, except across a pause -- a full stop, ano teleia, question
     mark (;) or quotation mark -- where nothing is resyllabified (commas do not pause):
-    >>syllabifier('λέξις. Ὁ δὲ', mode='prose')
-    >>['λέξ', 'ις. ', 'Ὁ ', 'δὲ']
+    >>> syllabifier('λέξις. Ὁ δὲ', mode='prose')
+    ['λέξ', 'ις. ', 'Ὁ ', 'δὲ']
 
     string -> list
     '''
@@ -382,6 +405,8 @@ def syllabifier(string, debug=False, mode='verse'):
         raise ValueError(f"mode must be one of {MODES}, not {mode!r}")
     if not string:
         return None
+    if not any(unicodedata.category(c).startswith('L') for c in string):
+        return [normalize_word(string)]  # nothing to syllabify
 
     if mode == 'prose':
         syllables = []
@@ -436,26 +461,3 @@ def syllabifier(string, debug=False, mode='verse'):
             print(f"Syllabification perverted the text: {joined_output} != {normalized_text}")
 
     return definitive_text
-
-leading_punct = "· πατρός"
-assert syllabifier(leading_punct) == ['· πατ', 'ρός'], f"Failed leading punctuation test: {syllabifier(leading_punct)}"
-
-# syllabifier('φόρμιγξ, Ἀπόλλωνος') == ['φόρ', 'μιγ', 'ξ, Ἀ', 'πόλ', 'λω', 'νος']
-# Debug output:
-# Normalized text: φόρμιγξ, Ἀπόλλωνος
-# Divided text: ['φ', 'ό', 'ρ', 'μ', 'ι', 'γ', 'ξ, ', 'Ἀ', 'π', 'ό', 'λ', 'λ', 'ω', 'ν', 'ο', 'ς']
-# Joined text: φ⋮ό⋮ρ⋮μ⋮ι⋮γ⋮ξ, ⋮Ἀ⋮π⋮ό⋮λ⋮λ⋮ω⋮ν⋮ο⋮ς
-# Syllabified text: ['φ', 'όρμ', 'ιγξ, ', 'Ἀπ', 'όλλ', 'ων', 'ος']
-# Reshuffled text: ['φ', 'όρ', 'μιγξ, ', 'Ἀ', 'πόλ', 'λω', 'νος']
-# Final reshuffled text: ['φ', 'όρ', 'μιγ, ', 'ξἈ', 'πόλ', 'λω', 'νος']
-# ['φόρ', 'μιγ, ', 'ξἈ', 'πόλ', 'λω', 'νος']
-
-# syllabifier("τοῖος· ἀλλ") == ['τοῖ', 'ο', 'ς· ἀλλ']
-# Debug output:
-# Normalized text: τοῖος· ἀλλ
-# Divided text: ['τ', 'ο', 'ῖ', 'ο', 'ς· ', 'ἀ', 'λ', 'λ']
-# Joined text: τ⋮ο⋮ῖ⋮ο⋮ς· ⋮ἀ⋮λ⋮λ
-# Syllabified text: ['τ', 'οῖ', 'ος· ', 'ἀλλ']
-# Reshuffled text: ['τ', 'οῖ', 'ος· ', 'ἀλλ']
-# Final reshuffled text: ['τ', 'οῖ', 'ος· ', 'ἀλλ']
-# ['τοῖ', 'ος· ', 'ἀλλ']

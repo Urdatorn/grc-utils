@@ -25,7 +25,7 @@ import re
 import unicodedata
 
 from .dichrona import DICHRONA
-from .syllabifier import patterns, syllabifier
+from .syllabification import patterns, syllabifier
 from .utils import oxia_to_tonos
 from .vowels_short import short_set
 from .vowels import ACUTES, vowel
@@ -40,25 +40,27 @@ from .weight import is_open_syllable_in_word_in_synapheia, open_syllable_in_word
 
 def ultima(word):
     '''
-    >> ultima('ποτιδέρκομαι')
-    >> μαι
+    The last syllable, or '' if there is none.
+    >>> ultima('ποτιδέρκομαι')
+    'μαι'
+    >>> ultima('')
+    ''
     '''
     word = word.replace('_', '').replace('^', '')
-    list_of_syllables = syllabifier(word)
-    ultima = list_of_syllables[-1]
-
-    return ultima
+    list_of_syllables = syllabifier(word) or []
+    return list_of_syllables[-1] if list_of_syllables else ''
 
 def penultima(word):
     '''
-    >> penultima('ποτιδέρκομαι')
-    >> κο
+    The second-last syllable, or '' if there is none (e.g. a monosyllable).
+    >>> penultima('ποτιδέρκομαι')
+    'κο'
+    >>> penultima('καί')
+    ''
     '''
     word = word.replace('_', '').replace('^', '')
-    list_of_syllables = syllabifier(word)
-    penultima = list_of_syllables[-2]
-
-    return penultima
+    list_of_syllables = syllabifier(word) or []
+    return list_of_syllables[-2] if len(list_of_syllables) >= 2 else ''
 
 # ============================
 # Accent Word Classes
@@ -68,59 +70,46 @@ def penultima(word):
 # paroxytone
 # proparoxytone
 
+ACUTE_MARK = '\u0301'       # acute, tonos and oxia all decompose to U+0301
+CIRCUMFLEX_MARK = '\u0342'
+
+def _has_mark(syllable, mark):
+    return mark in unicodedata.normalize('NFD', syllable)
+
 def properispomenon(word):
     '''
-    >> properispomenon('ὗσον')
-    >> True
+    >>> properispomenon('ὗσον')
+    True
+    >>> properispomenon('Ἆργος')
+    True
     '''
     word = word.replace('_', '').replace('^', '')
-    list_of_syllables = syllabifier(word)
-    if len(list_of_syllables) >= 2: 
-        penultima = list_of_syllables[-2]
-        circumflexes = r'[ᾶῆῖῦῶἇἆἦἧἶἷὖὗὦὧἦἧἆἇὧὦᾆᾇᾷᾖᾗᾦᾧῷῇ]'
-        
-        if re.search(circumflexes, penultima):
-            return True
-        else:
-            return False
-    else:
-        return False
+    list_of_syllables = syllabifier(word) or []
+    return len(list_of_syllables) >= 2 and _has_mark(list_of_syllables[-2], CIRCUMFLEX_MARK)
     
 def paroxytone(word):
     '''
-    >> paroxytone('λελῠμένος')
-    >> True
+    >>> paroxytone('λελῠμένος')
+    True
+    >>> paroxytone('λόγος')
+    True
+    >>> paroxytone('Ἄργος')
+    True
     '''
     word = word.replace('_', '').replace('^', '')
-    list_of_syllables = syllabifier(word)
-    if len(list_of_syllables) >= 2: 
-        penultima = list_of_syllables[-2]
-        acutes = r'[άέήίύώἄἅἔἕὄὅἤἥἴἵὔὕὤὥΐΰᾄᾅᾴᾔᾕῄᾤᾥῴ]'
-        
-        if re.search(acutes, penultima):
-            return True
-        else:
-            return False
-    else:
-        return False
+    list_of_syllables = syllabifier(word) or []
+    return len(list_of_syllables) >= 2 and _has_mark(list_of_syllables[-2], ACUTE_MARK)
 
 def proparoxytone(word):
     '''
-    >> proparoxytone('ποτιδέρκομαι')
-    >> True
+    >>> proparoxytone('ποτιδέρκομαι')
+    True
+    >>> proparoxytone('Ἄλογος')
+    True
     '''
     word = word.replace('_', '').replace('^', '')
-    list_of_syllables = syllabifier(word)
-    if len(list_of_syllables) >= 3: 
-        antepenultima = list_of_syllables[-3]
-        acutes = r'[άέήόίύώἄἅἔἕὄὅἤἥἴἵὔὕὤὥΐΰᾄᾅᾴᾔᾕῄᾤᾥῴ]'
-        
-        if re.search(acutes, antepenultima):
-            return True
-        else:
-            return False
-    else:
-        return False
+    list_of_syllables = syllabifier(word) or []
+    return len(list_of_syllables) >= 3 and _has_mark(list_of_syllables[-3], ACUTE_MARK)
 
 # ============================================================
 # Basic Properties Related to Syllable Weight and Vowel Length
@@ -190,9 +179,9 @@ def word_with_real_dichrona(string):
 non_dichrona_long_acutes = r'[ήώἤἥὤὥᾄᾅᾴᾔᾕῄᾤᾥῴ]'
 
 dichrona_long_acutes = {
-    '\u1FB1\u0301' # macronized alpha with combining acute
-    '\u1FD1\u0301' # macronized iota with combining acute
-    '\u1FE1\u0301' # macronized ypsilon with combining acute
+    '\u1FB1\u0301', # macronized alpha with combining acute
+    '\u1FD1\u0301', # macronized iota with combining acute
+    '\u1FE1\u0301', # macronized ypsilon with combining acute
     "\u1f0c\u0304",  # Ἄ̄ Greek Capital Letter Alpha with Psili and Macron
     "\u1f3c\u0304",  # Ἴ̄ Greek Capital Letter Iota with Psili and Macron
     "\u1f0d\u0304",  # Ἅ̄ Greek Capital Letter Alpha with Dasia and Macron
@@ -216,6 +205,12 @@ long_acutes = r'(' + '|'.join(re.escape(char) for char in dichrona_long_acutes) 
 def long_acute(syllable):
     '''
     Function needed to compute the paroxytone version of the σωτῆρα-rule.
+    >>> long_acute('ᾱ́')
+    True
+    >>> long_acute('ή')
+    True
+    >>> long_acute('ά')
+    False
     '''
     if '_' in syllable and any(char in ACUTES for char in syllable):
         return True
@@ -224,26 +219,49 @@ def long_acute(syllable):
 def short_vowel(syllable):
     """
     Determines if a syllable has a short vowel. Compatible with caret markup of brevia.
+    A diphthong is long, except final -αι and -οι, which count as short for the accent.
+    >>> short_vowel('λος')
+    True
+    >>> short_vowel('ου')
+    False
+    >>> short_vowel('κει')
+    False
+    >>> short_vowel('ται')
+    True
+    >>> short_vowel('ταις')
+    False
+    >>> short_vowel('κα^')
+    True
     """
     if '^' in syllable:
         return True
 
-    return any(vowel in syllable for vowel in short_set)
+    letters = [c for c in unicodedata.normalize('NFC', syllable) if unicodedata.category(c).startswith('L')]
+    for i, char in enumerate(letters):
+        if i + 1 < len(letters) and is_diphthong(char + letters[i + 1]):
+            pair = unicodedata.normalize('NFD', char)[0].lower() + unicodedata.normalize('NFD', letters[i + 1])[0]
+            return pair in ('αι', 'οι') and i + 2 == len(letters)
+        if char in short_set:
+            return True
+    return False
 
 def make_only_greek(string):
     """
     Extracts only valid Greek substrings using defined patterns.
     NB: Removes space and punctuation!
     NB! Does not work for combining characters with macrons!
-    'ἱππιᾱτρῐκός hippiātrikós' -> 'ἱππιᾱτρῐκός'
-    'δῆμος' -> 'δῆμος'
-    '12345' -> ''
-    'ἀγορά' -> 'ἀγορά'
-    'Hello, world!' -> ''
-    'ἔσπερος * & ^ %$#@!' -> 'ἔσπερος'
-    'ᾄλφα βήτα' -> 'ᾄλφαβήτα'
-    'αἰέν ἀριστεύειν!' -> 'αἰένἀριστεύειν'
-    'μῆνιν ἄειδε θεά' -> 'μῆνινἄειδεθεά'
+    >>> make_only_greek('ἱππιᾱτρῐκός hippiātrikós')
+    'ἱππιᾱτρῐκός'
+    >>> make_only_greek('12345')
+    ''
+    >>> make_only_greek('Hello, world!')
+    ''
+    >>> make_only_greek('ἔσπερος * & ^ %$#@!')
+    'ἔσπερος'
+    >>> make_only_greek('ᾄλφα βήτα')
+    'ᾄλφαβήτα'
+    >>> make_only_greek('μῆνιν ἄειδε θεά')
+    'μῆνινἄειδεθεά'
     """
     valid_pattern = re.compile('|'.join(patterns.values()))
     
@@ -265,7 +283,12 @@ def paroxytone_short_ultima_with_dichronon_only_in_penultima(string):
     Is a word disambiguated by the σωτῆρᾰ-rule for penultimae?
 
     τὸ ἴον implies ῐ by the σωτῆρᾰ-rule, whereas τοῦ ἴου does not.
+    >>> paroxytone_short_ultima_with_dichronon_only_in_penultima('ἴον')
+    True
+    >>> paroxytone_short_ultima_with_dichronon_only_in_penultima('ἴου')
+    False
     '''
+    string = string.replace('_', '').replace('^', '')
     if not word_with_real_dichrona(string):
         return False
     
@@ -281,9 +304,9 @@ def paroxytone_short_ultima_with_dichronon_only_in_penultima(string):
     if not word_with_real_dichrona(penultima_str):
         return False
     
-    pre_penultima = string[:-len(penultima_str)]
+    pre_penultima = string[:-(len(penultima_str) + len(ultima_str))]
 
-    if pre_penultima and word_with_real_dichrona(pre_penultima) or word_with_real_dichrona(ultima_str):
+    if (pre_penultima and word_with_real_dichrona(pre_penultima)) or word_with_real_dichrona(ultima_str):
         return False
     
     return True
@@ -527,7 +550,7 @@ def count_ambiguous_dichrona_in_open_syllables(string):
                 continue  # Penultima disambiguated
             elif position == -1 and paroxytone(word) and long_acute(penultima):
                 continue  # Ultima disambiguated
-            elif position == -1 and properispomenon(word) or proparoxytone(word):
+            elif position == -1 and (properispomenon(word) or proparoxytone(word)):
                 continue  # Ultima disambiguated
             elif any(char in '^_' for char in syllable): # means syllable has been macronized already
                 continue
