@@ -6,7 +6,7 @@ import grc_utils as g
 
 def test_package_imports():
     for name in ["clitics", "consonants", "dichrona", "filter_dichrona", "grc_numerals", "letter_case",
-                 "macrons_map", "sort_grc", "syllabification", "utils", "vowels", "vowels_long",
+                 "macrons_map", "sorting", "syllabification", "utils", "vowels", "vowels_long",
                  "vowels_short", "weight"]:
         importlib.import_module(f"grc_utils.{name}")
 

@@ -1,10 +1,77 @@
 # Ancient Greek NLP utilities
 
-A bunch of NLP tools in Python for `grc` not available elsewhere. Examples:
+## Modules
 
-- standard .lower() and .upper() do *not* work for `grc`, but my `lower_grc` and `upper_grc` do.
-- `no_macrons`: removes unicode vowel-length diacritics (longa and brevia) in a way that keeps all other diacritics intact.
-- `syllabifier`: divides text into syllables, in verse (`mode='verse'`, the default: consonants are resyllabified across all punctuation) or prose (`mode='prose'`: not across a full stop, ano teleia, question mark or quotation mark).
+- `clitics`
+  - `get_accent`
+  - `is_enclitic`
+  - `is_proclitic`
+  - `remove_accents`
+- `consonants`
+  - `liquida`
+  - `muta`
+- `dichrona`
+  - `DICHRONA`
+- `filter_dichrona`
+  - `colour_dichrona_in_open_syllables`
+  - `count_ambiguous_dichrona_in_open_syllables`
+  - `count_dichrona_in_open_syllables`
+  - `has_ambiguous_dichrona`
+  - `has_ambiguous_dichrona_in_open_syllables`
+  - `has_iota_adscriptum`
+  - `has_iota_subscriptum`
+  - `is_diphthong`
+  - `long_acute`
+  - `macronization_stats`
+  - `make_only_greek`
+  - `paroxytone`
+  - `paroxytone_long_penultima_with_dichronon_only_in_ultima`
+  - `paroxytone_short_ultima_with_dichronon_only_in_penultima`
+  - `penultima`
+  - `proparoxytone`
+  - `proparoxytone_with_dichronon_only_in_ultima`
+  - `properispomenon`
+  - `properispomenon_with_dichronon_only_in_ultima`
+  - `short_vowel`
+  - `ultima`
+  - `word_with_real_dichrona`
+- `grc_numerals`
+  - `is_greek_numeral`
+- `letter_case`
+  - `lower_grc`
+  - `upper_grc`
+- `macrons_map`
+  - `macrons_map`
+- `sorting`
+  - `sort_grc`
+  - `sort_key`
+- `syllabification`
+  - `definitive_syllables`
+  - `divide_into_elements`
+  - `final_reshuffle`
+  - `is_consonant`
+  - `is_vowel`
+  - `reshuffle_consonants`
+  - `syllabifier`
+  - `syllabify`
+- `utils`
+  - `base`
+  - `compose`
+  - `contains_greek`
+  - `no_macrons`
+  - `normalize_word`
+  - `only_bases`
+  - `oxia_to_tonos`
+- `vowels`
+  - `vowel`
+- `vowels_long`
+  - `long_set`
+- `vowels_short`
+  - `short_set`
+- `weight`
+  - `heavy`
+  - `is_open_syllable_in_word_in_synapheia`
+  - `open_syllable_in_word`
 
 ## Tests
 
