@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "grc-utils"
-version = "0.3.0"
+version = "1.0.0"
 description = "NLP utilities for Ancient Greek"
 readme = "README.md"
 requires-python = ">=3.8"
@@ -29,6 +29,7 @@ Homepage = "https://github.com/Urdatorn/grc-utils"
 
 [tool.setuptools.packages.find]
 where = ["."]
+include = ["grc_utils*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "grc_utils"]
