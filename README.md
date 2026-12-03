@@ -8,7 +8,10 @@
   - `is_proclitic`
   - `remove_accents`
 - `consonants`
+  - `liquida`
+  - `muta`
 - `dichrona`
+  - `DICHRONA`
 - `filter_dichrona`
   - `colour_dichrona_in_open_syllables`
   - `count_ambiguous_dichrona_in_open_syllables`
@@ -38,7 +41,10 @@
   - `lower_grc`
   - `upper_grc`
 - `macrons_map`
-- `sort_grc`
+  - `macrons_map`
+- `sorting`
+  - `sort_grc`
+  - `sort_key`
 - `syllabification`
   - `definitive_syllables`
   - `divide_into_elements`
@@ -59,7 +65,9 @@
 - `vowels`
   - `vowel`
 - `vowels_long`
+  - `long_set`
 - `vowels_short`
+  - `short_set`
 - `weight`
   - `heavy`
   - `is_open_syllable_in_word_in_synapheia`

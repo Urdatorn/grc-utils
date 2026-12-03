@@ -9,7 +9,7 @@ from .filter_dichrona import *
 from .grc_numerals import *
 from .letter_case import *
 from .macrons_map import *
-from .sort_grc import *
+from .sorting import *
 from .syllabification import patterns, syllabifier
 from .utils import *
 from .vowels_long import *
