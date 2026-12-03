@@ -85,4 +85,6 @@ pytest --norma    # also syllabifies the syllabify task of Norma (needs huggingf
 
 MIT (see `LICENSE`). `clitics.py` is adapted from Anna Conser's [greek_scansion](https://github.com/aconser/greek_scansion) (MIT).
 
+The original syllabifier was written by Eric Cullhed; Albin Thörn Cleland has made it more robust for Unicode and fixed bugs.
+
 © Albin Thörn Cleland, PhD student at Lunds universitet, Sweden.
