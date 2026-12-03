@@ -24,11 +24,12 @@ Note concerning the logical relationship between the five accentuation word clas
 import re
 import unicodedata
 
-from .utils import is_open_syllable_in_word_in_synapheia, open_syllable_in_word, oxia_to_tonos
 from .dichrona import DICHRONA
 from .syllabifier import patterns, syllabifier
+from .utils import oxia_to_tonos
 from .vowels_short import short_set
 from .vowels import ACUTES, vowel
+from .weight import is_open_syllable_in_word_in_synapheia, open_syllable_in_word
 
 # ============================
 # Syllable Positions 

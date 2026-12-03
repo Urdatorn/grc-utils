@@ -11,6 +11,15 @@ divides the greek into syllables (adapted from DionysiusRecomposed)
 >>syllabifier('δεινῆι')
 >>['δει', 'νῆι']
 
+3) mode='verse' (default) resyllabifies across all punctuation (synapheia), while
+mode='prose' does not across a pause (full stop, ano teleia, question mark, quotation mark):
+>>syllabifier('λέξις· ὁ δὲ')
+>>['λέξ', 'ι', 'ς· ὁ ', 'δὲ']
+>>syllabifier('λέξις· ὁ δὲ', mode='prose')
+>>['λέξ', 'ις· ', 'ὁ ', 'δὲ']
+(The middle dot used to block resyllabification in both, since the punctuation class was a
+raw string in which '\\u00b7' was not the character.)
+
 This script is extremely good and well tested, but a few bugs remain. 
 The goal is to keep punctuation as "second class citizens" that always attach to previous alphabet chars 
 and that we have the sanity check that the joined output should always be the same as the input.
@@ -20,22 +29,6 @@ NOTE since wiktionary has macrons, I added vowels with macra and brevia from mac
 
 TODO Add option for comic homosyllabic mutae cum liquidae.
 TODO 27/3 -25 I'm getting some shitty split diphthongs like: [(-4, 'δα'), (-3, 'ρε'), (-2, 'ῖ'), (-1, 'ος')]
-
-BUG
-
-Why does τοῖος· ἀλλ give ['τοῖ', 'ος· ', 'ἀλλ'] and not the correct ['τοῖ', 'ο', 'ς· ἀλλ']?
-Note that "τοῖος ἀλλ" correctly gives ['τοῖ', 'ο', 'ς ἀλλ'],
-while "τοῖος·ἀλλ" gives the error ['τοῖ', 'ος·', 'ἀλλ'],
-so clearly the culprit is the MIDDLE DOT.
-
-Debug output:
-Normalized text: τοῖος· ἀλλ
-Divided text: ['τ', 'ο', 'ῖ', 'ο', 'ς· ', 'ἀ', 'λ', 'λ']
-Joined text: τ⋮ο⋮ῖ⋮ο⋮ς· ⋮ἀ⋮λ⋮λ
-Syllabified text: ['τ', 'οῖ', 'ος· ', 'ἀλλ']
-Reshuffled text: ['τ', 'οῖ', 'ος· ', 'ἀλλ']
-Final reshuffled text: ['τ', 'οῖ', 'ος· ', 'ἀλλ']
-['τοῖ', 'ος· ', 'ἀλλ']
 '''
 
 import re
@@ -48,6 +41,18 @@ from .vowels import vowel
 
 SHORT = '̆'
 LONG = '̄'
+
+# Punctuation that may stand between syllables. A word-final consonant is carried over it
+# to a following vowel-initial word, unless (in prose) it contains one of PAUSES.
+# NB: a plain string, not a raw string: in r"""...""" the escapes \u0387 \u037e \u00b7 were
+# six literal characters each, so the middle dot and ano teleia were never recognized.
+QUOTATION_MARKS = '"“”„‟‘‚«»‹›'  # not ’ ' ʼ ᾿, which mark elision
+PUNCTUATION = "'’ʼ᾿\u0387\u037e\u00b7.,!?;:()[]{}<>-—–…\n†×⏑⏓" + QUOTATION_MARKS
+# In prose, a full stop, ano teleia (middle dot), question mark (;) or quotation mark marks a
+# pause, across which consonants are not resyllabified.
+PAUSES = ".…\u0387\u00b7;\u037e" + QUOTATION_MARKS
+OPENING_QUOTATION_MARKS = '“„‘‚«‹'
+MODES = ('verse', 'prose')
 
 # ============================
 # Prepare Character Patterns
@@ -247,7 +252,7 @@ def reshuffle_consonants(syllables):
 
         # Separate any trailing whitespace or punctuation
         trailing_chars = ''
-        while syllable and (syllable[-1].isspace() or syllable[-1] in r"""['''\u0387\u037e\u00b7.,!?;:"()\[\]\{\}<>\-—…\n«»†×⏑⏓–]"""):
+        while syllable and (syllable[-1].isspace() or syllable[-1] in PUNCTUATION):
             trailing_chars = syllable[-1] + trailing_chars
             syllable = syllable[:-1]
 
@@ -300,7 +305,7 @@ def final_reshuffle(reshuffled_syllables):
         # Separate any trailing whitespace or punctuation
         trailing_chars = ''
         original_syllable = syllable
-        while syllable and (syllable[-1].isspace() or syllable[-1] in r"""['''\u0387\u037e\u00b7.,!?;:"()\[\]\{\}<>\-—…\n«»†×⏑⏓–]"""):
+        while syllable and (syllable[-1].isspace() or syllable[-1] in PUNCTUATION):
             trailing_chars = syllable[-1] + trailing_chars
             syllable = syllable[:-1]
             
@@ -339,20 +344,74 @@ def definitive_syllables(reshuffled_syllables):
 # Syllabifier
 # ============================
 
-def syllabifier(string, debug=False):
+def _pause_chunks(text):
+    '''
+    Splits text into chunks between which no consonant is resyllabified (prose mode):
+    after a pause character (with any punctuation and whitespace that follow it), and
+    before an opening quotation mark. The chunks join back to the text.
+    '''
+    cuts = {0, len(text)}
+    for m in re.finditer(f"[{re.escape(PAUSES)}][^\\w\\s]*\\s*", text):
+        if text[m.start()] in OPENING_QUOTATION_MARKS:
+            cuts.add(m.start())
+        else:
+            cuts.add(m.end())
+    cuts = sorted(cuts)
+    return [text[a:b] for a, b in zip(cuts, cuts[1:]) if a < b]
+
+
+def syllabifier(string, debug=False, mode='verse'):
     '''
     all double consonants and mutae-cum-liquidae are treated as closed, i.e.
     >>syllabifier('πατρός')
     >>['πατ', 'ρός']
 
+    mode='verse' (default): synapheia throughout, i.e. a word-final consonant joins a
+    following vowel-initial word across any punctuation, as if it were not there:
+    >>syllabifier('λέξις. Ὁ δὲ')
+    >>['λέξ', 'ι', 'ς. Ὁ ', 'δὲ']
+
+    mode='prose': the same, except across a pause -- a full stop, ano teleia, question
+    mark (;) or quotation mark -- where nothing is resyllabified (commas do not pause):
+    >>syllabifier('λέξις. Ὁ δὲ', mode='prose')
+    >>['λέξ', 'ις. ', 'Ὁ ', 'δὲ']
+
     string -> list
     '''
+    if mode not in MODES:
+        raise ValueError(f"mode must be one of {MODES}, not {mode!r}")
     if not string:
         return None
+
+    if mode == 'prose':
+        syllables = []
+        for chunk in _pause_chunks(normalize_word(string)):
+            if not any(unicodedata.category(c).startswith('L') for c in chunk):
+                if syllables:
+                    syllables[-1] += chunk  # punctuation only: attach to the previous syllable
+                else:
+                    syllables.append(chunk)
+                continue
+            chunk_syllables = syllabifier(chunk, debug=debug, mode='verse')
+            if syllables and not any(unicodedata.category(c).startswith('L') for c in syllables[-1]):
+                chunk_syllables[0] = syllables.pop() + chunk_syllables[0]
+            syllables.extend(chunk_syllables)
+        return syllables
 
     normalized_text = normalize_word(string)
     if debug:
         print(f"Normalized text: {normalized_text}")
+
+    # Leading punctuation and spaces (e.g. «, “, —) are set aside and attached to the first
+    # syllable afterwards; left in place they could merge the whole first word into one
+    # syllable (['«ἄνδρα»']) or drop a space.
+    k = 0
+    while k < len(normalized_text) and not unicodedata.category(normalized_text[k]).startswith('L'):
+        k += 1
+    if 0 < k < len(normalized_text):
+        syllables = syllabifier(normalized_text[k:], debug=debug, mode='verse')
+        syllables[0] = normalized_text[:k] + syllables[0]
+        return syllables
     divided_text = divide_into_elements(normalized_text)
     if debug:
         print(f"Divided text: {divided_text}")
