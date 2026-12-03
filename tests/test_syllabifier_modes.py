@@ -8,13 +8,12 @@ pause, across which nothing moves; commas do not.
     pip install -e . pytest
     pytest tests
 '''
-import importlib
 
 import pytest
 
 from grc_utils import normalize_word
 
-syllabifier = importlib.import_module("grc_utils.syllabifier").syllabifier  # the package attribute is the function
+from grc_utils import syllabifier
 
 
 @pytest.mark.parametrize("text, verse, prose", [

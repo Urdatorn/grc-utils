@@ -1,3 +1,5 @@
+import unicodedata
+
 from .utils import only_bases
 from .vowels import vowel
 from .vowels_long import long_set
@@ -5,7 +7,9 @@ from .vowels_long import long_set
 def heavy(syllable):
     '''
     Input is considered in abstracto, and assuming no interplay with the following syllable.
-    Final long dichrona must be followed by a "_" for the syllable to be considered heavy.
+    A syllable is heavy if it ends in a consonant or its vowel is long: η, ω, a diphthong, a
+    circumflex, an iota subscript, or a dichronon marked long (macron, or followed by "_").
+    Unmarked dichrona (and those marked "^") count as short.
     >>> heavy("πὶς")
     True
     >>> heavy("πή")
@@ -14,20 +18,34 @@ def heavy(syllable):
     False
     >>> heavy("α_")
     True
+    >>> heavy("ᾱ")
+    True
     >>> heavy("α")
     False
+    >>> heavy("τοῦ")
+    True
+    >>> heavy("ναι")
+    True
+    >>> heavy("")
+    False
     '''
-    
-    syllable = syllable.replace('_', '').replace('^', '')
-    base_form = only_bases(syllable)
+    marked_long = '_' in syllable
+    letters = [c for c in unicodedata.normalize('NFD', syllable.replace('_', '').replace('^', ''))]
+    base_form = only_bases(syllable.replace('_', '').replace('^', ''))
 
     if not base_form:
         return False
+    if not vowel(base_form[-1]):
+        return True  # closed
 
-    if vowel(base_form[-1]):
-        return base_form[-1] in long_set | set('_')
-    else:
+    marks = ''.join(c for c in letters if unicodedata.combining(c))
+    if marked_long or '\u0304' in marks or '\u0342' in marks or '\u0345' in marks:
+        return True  # macron, circumflex, iota subscript
+    if base_form[-1].lower() in 'ηω':
         return True
+    if len(base_form) > 1 and vowel(base_form[-2]):
+        return True  # diphthong (a syllable has one nucleus)
+    return False
 
 def open_syllable_in_word(syllable, list_of_syllables):
     '''
@@ -43,26 +61,29 @@ def open_syllable_in_word(syllable, list_of_syllables):
     syllable = syllable.replace('_', '').replace('^', '')
     base_form = only_bases(syllable)
 
+    if not base_form:
+        return False  # no letters, e.g. punctuation only
     if base_form[-1] in {'ζ','ξ','ψ'}:
         return False
-    if base_form and vowel(base_form[-1]):
+    if vowel(base_form[-1]):
         return True
-    elif len(base_form) > 1: 
+    if len(base_form) > 1 and list_of_syllables:
         if syllable == list_of_syllables[-1].replace('_', '').replace('^', '') and vowel(base_form[-2]):
             return True
-    else:
-        return False
+    return False
     
 def is_open_syllable_in_word_in_synapheia(syllable, list_of_syllables, next_word):
     '''
     Designed for words in verse synapheia, e.g. "ἐλπὶς ἀνθρώπου" = - u - - -
     
-    >>> is_open_syllable_in_word_in_synapheia("πὶς", ["ἐλ", "πὶς"], "ἀνθρώπου"):
-    >>> True
+    >>> is_open_syllable_in_word_in_synapheia("πὶς", ["ἐλ", "πὶς"], "ἀνθρώπου")
+    True
+    >>> is_open_syllable_in_word_in_synapheia("πὶς", ["ἐλ", "πὶς"], "δὲ")
+    False
 
     '''
     syllable = syllable.replace('_', '').replace('^', '')
-    final_syllable = list_of_syllables[-1].replace('_', '').replace('^', '')
+    final_syllable = list_of_syllables[-1].replace('_', '').replace('^', '') if list_of_syllables else ''
 
     syll_base = only_bases(syllable)
     if not syll_base:
@@ -79,5 +100,4 @@ def is_open_syllable_in_word_in_synapheia(syllable, list_of_syllables, next_word
     if syllable == final_syllable:
         if next_word and vowel(next_word[0]):
             return True
-    else:
-        return False
+    return False
