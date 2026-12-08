@@ -54,7 +54,7 @@ LONG = '̄'
 # NB: a plain string, not a raw string: in r"""...""" the escapes \u0387 \u037e \u00b7 were
 # six literal characters each, so the middle dot and ano teleia were never recognized.
 QUOTATION_MARKS = '"“”„‟‘‚«»‹›'  # not ’ ' ʼ ᾿, which mark elision
-PUNCTUATION = "'’ʼ᾿\u0387\u037e\u00b7.,!?;:()[]{}<>-—–…\n†×⏑⏓" + QUOTATION_MARKS
+PUNCTUATION = "'’ʼ᾿᾽\u0387\u037e\u00b7.,!?;:()[]{}<>-—–…\n†×⏑⏓" + QUOTATION_MARKS
 # In prose, a full stop, ano teleia (middle dot), question mark (;) or quotation mark marks a
 # pause, across which consonants are not resyllabified.
 PAUSES = ".…\u0387\u00b7;\u037e" + QUOTATION_MARKS
@@ -113,7 +113,7 @@ def divide_into_elements(text):
     
     elements = []
     i = 0
-    greek_punctuation = r"""[‘’'\u0387\u037e\u00b7.,!?;:"()\[\]\{\}<>\-—…\n«»†×⏑⏓–]"""
+    greek_punctuation = r"""[‘’'᾿᾽ʼ\u0387\u037e\u00b7.,!?;:"()\[\]\{\}<>\-—…\n«»†×⏑⏓–]"""
 
     # --- NEW: capture all leading punctuation and hold it in a buffer
     leading_punct = ""
@@ -332,8 +332,19 @@ def final_reshuffle(reshuffled_syllables):
             consonant_count = 0
             while consonant_count < len(syllable) and is_consonant(syllable[-(consonant_count + 1)]):
                 consonant_count += 1
+            # a word-final consonant may stand before them, across a word boundary
+            # (λέων φρίξειε): skip the spaces and punctuation between
+            j = len(syllable) - consonant_count - 1
+            while j >= 0 and (syllable[j].isspace() or syllable[j] in PUNCTUATION):
+                j -= 1
+            across = 0 <= j < len(syllable) - consonant_count - 1 and is_consonant(syllable[j]) \
+                and not re.match(patterns['double_cons'], syllable[-1])
 
-            if consonant_count > 1:
+            if across:
+                # the consonant before the word boundary closes the syllable; the word-initial
+                # cluster begins the next one: λέ|ων |φρίξ, Ζεὺς |βρέ
+                split_index = consonant_count
+            elif consonant_count > 1:
                 # Leave one consonant at end of current syllable, push the rest to next
                 split_index = consonant_count - 1
             elif re.match(patterns['double_cons'], syllable[-1]):
